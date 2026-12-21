@@ -273,7 +273,7 @@ details.dept[open]>summary::after{content:"–"}
   <section class="edit" id="edit"></section>
   <section class="admin" id="admin" hidden></section>
   <main id="main"></main>
-  <p class="foot">Trạng thái việc (chưa thực hiện, đang thực hiện, hoàn thành) và ghi chú tiến độ được lưu chung cho mọi người trong danh sách; ghi chú không nằm trong nội dung biên bản. Nội dung biên bản được lưu trên máy chủ, giới hạn sửa theo thời hạn do Pháp chế đặt. <b>Phiên bản 42</b></p>
+  <p class="foot">Trạng thái việc (chưa thực hiện, đang thực hiện, hoàn thành) và ghi chú tiến độ được lưu chung cho mọi người trong danh sách; ghi chú không nằm trong nội dung biên bản. Nội dung biên bản được lưu trên máy chủ, giới hạn sửa theo thời hạn do Pháp chế đặt. <b>Phiên bản 44</b></p>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
@@ -1670,6 +1670,7 @@ function renderAdmin(){
   if(m)h+='<div class="ad"><h4>Thời hạn cho người khác chỉnh sửa</h4><div class="row"><label>Hạn chót<input type="datetime-local" id="a-until" value="'+toLocalInput(until)+'"></label>'+[3,24,48,72].map(function(x){return'<button class="btn" data-pre="'+x+'">+'+x+' giờ</button>'}).join('')+'<button class="btn" id="pre-pm">Hôm nay 17:00</button><button class="btn" id="pre-pm2">Ngày mai 17:00</button>'+'</div><div class="row"><button class="btn pri" id="a-open">Mở chỉnh sửa tới hạn này</button><button class="btn" id="a-lock">Khóa ngay</button><button class="btn" id="a-unlock">Gỡ khóa</button></div><p class="hint">Sau hạn chót, hệ thống tự từ chối mọi bản lưu của người khác. Chỉ tài khoản quản lý còn sửa được.</p></div>';
   h+='<div class="ad"><h4>Người dùng được phép</h4><div id="a-users" class="hint">Đang tải...</div><div class="row"><input id="u-email" type="email" placeholder="email Google, ví dụ ten@gmail.com"><input id="u-name" placeholder="Tên hiển thị"><select id="u-role"><option value="editor">Được sửa</option><option value="viewer">Chỉ xem</option></select><select id="u-dept">'+deptOpts('')+'</select><button class="btn pri" id="u-add">Thêm</button></div><p class="hint">Chỉ những email có trong danh sách này mới xem được nội dung. Nhập đúng email mà họ dùng để đăng nhập Google. Chọn phòng thì người đó chỉ thấy và sửa việc, nội dung BBH, báo cáo của phòng mình; để “Không giới hạn” cho TGĐ và người cần xem toàn bộ. Nhiều người cùng phòng thì chọn cùng một phòng.</p></div>';
   h+='<div class="ad"><h4>Nhập biên bản hoặc báo cáo mới (file JSON do Claude lập)</h4><div class="row"><input type="file" id="j-file" accept=".json,application/json"><button class="btn pri" id="j-go">Nhập</button></div><p class="hint" id="j-msg"></p></div>';
+  if(m)h+='<div class="ad"><h4>Xuất sang Sheet bộ não (biên bản đã ký)</h4><div class="row"><label>Mã họp<input id="s-code" value="'+esc(sheetCode(m))+'"></label><label>Link biên bản đã ký<input id="s-link" type="url" placeholder="https://drive.google.com/..."></label><button class="btn pri" id="s-go">Xuất sang Sheet</button></div><p class="hint">Chỉ xuất khi cuộc họp đã khóa và biên bản đã ký. Ghi 1 dòng vào tab hop và mỗi việc 1 dòng vào tab viec của Sheet “BBH giao ban HLI - dữ liệu”. Xuất lại thì cập nhật đúng dòng cũ, không xóa dòng nào. Lần đầu Google sẽ hỏi quyền ghi Google Sheets.</p><p class="hint" id="s-msg"></p></div>';
   if(m)h+='<div class="ad"><h4>Lịch sử và sao lưu</h4><div class="row"><button class="btn" id="h-load">Xem lịch sử sửa</button><button class="btn" id="h-export">Tải bản sao lưu JSON</button></div><div id="h-list"></div></div>';
   box.innerHTML=h;
   var set=function(ms){$('a-until').value=toLocalInput(new Date(now().getTime()+ms*3600000))};
@@ -1711,7 +1712,62 @@ function renderAdmin(){
     Array.prototype.forEach.call($('h-list').querySelectorAll('[data-rs]'),function(b){b.onclick=function(){var it=l.filter(function(z){return z.id===b.dataset.rs})[0];
       store.save(m.id,it.snapshot,m.rev||0,S.email).then(function(nr){Object.assign(m,it.snapshot);m.rev=nr;toast('Đã khôi phục bản '+it.rev);renderAll()}).catch(function(e){toast('Lỗi: '+e.message)})}})}).catch(function(e){toast('Lỗi: '+e.message)})};
   $('h-export').onclick=function(){var c=clone(m);delete c.updatedAt;c.editUntil=null;c.locked=false;save('bbh-'+m.id+'.json','application/json',JSON.stringify(c,null,1))}}
+  if(m&&$('s-go'))$('s-go').onclick=function(){exportSheet(m)};
 }
+
+/* ====== Xuất sang Sheet bộ não VH-001 (chỉ chủ) ======
+   SHEET_ID lấy từ DANH_MUC_NAO dòng VH-001 cột noi_ghi; đổi Sheet thì sửa cả hai nơi. */
+var SHEET_ID='1aXbqPQ_6sLkRVTZJfwi4Dhgu6crF4mW_KODkmuPPDno';
+var SHEET_URL='https://docs.google.com/spreadsheets/d/'+SHEET_ID+'/edit';
+var SHEET_SCOPE='https://www.googleapis.com/auth/spreadsheets';
+var gTok=null;
+function sheetCode(m){return m&&m.date?'GB-'+String(m.date).replace(/-/g,''):'GB-'}
+function sheetTaskNo(t){var n=String(t.id==null?'':t.id);return/^\d$/.test(n)?'0'+n:n}
+function sheetRows(m,code,link){
+  var ch=(m.signers||[]).filter(function(x){return/chủ trì/i.test(x.role||'')})[0];
+  var hop=[code,m.date||'',ch?(ch.name||'')+(ch.title?' ('+ch.title+')':''):'',(m.attendees||[]).map(function(a){return(a.name||'')+(a.role?' ('+a.role+')':'')}).join('; '),link];
+  var ST={done:'Xong',doing:'Đang làm'};
+  var viec=(m.tasks||[]).map(function(t){return[code+'-'+sheetTaskNo(t),code,String(t.text||''),String(t.owner||''),t.due||'',ST[stateOf(m,t)]||'Chưa làm']});
+  return{hop:hop,viec:viec}}
+function sheetToken(){
+  if(gTok&&gTok.exp>Date.now())return Promise.resolve(gTok.v);
+  var p=new firebase.auth.GoogleAuthProvider(),u=firebase.auth().currentUser;p.addScope(SHEET_SCOPE);
+  if(u&&u.email)p.setCustomParameters({login_hint:u.email});
+  return(u?u.reauthenticateWithPopup(p):firebase.auth().signInWithPopup(p)).then(function(r){
+    var t=r&&r.credential&&r.credential.accessToken;if(!t)throw new Error('Google chưa cấp quyền ghi Sheet');
+    gTok={v:t,exp:Date.now()+50*60000};return t})}
+function sheetApi(tok,path,method,body){
+  return fetch('https://sheets.googleapis.com/v4/spreadsheets/'+SHEET_ID+path,{method:method||'GET',headers:{'Authorization':'Bearer '+tok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})
+  .then(function(r){return r.json().catch(function(){return{}}).then(function(j){
+    if(r.ok)return j;var msg=(j&&j.error&&j.error.message)||('HTTP '+r.status);
+    if(r.status===401)gTok=null;
+    if(/has not been used|is disabled|SERVICE_DISABLED/i.test(msg))msg='Dự án Firebase bbh-hli chưa bật Google Sheets API. Bật API này trong Google Cloud của dự án rồi thử lại.';
+    else if(r.status===403)msg='Tài khoản này không có quyền sửa Sheet bộ não. '+msg;
+    throw new Error(msg)})})}
+function exportSheet(m){
+  var code=$('s-code').value.trim(),link=$('s-link').value.trim(),out=$('s-msg');
+  if(!/^GB-\d{8}[a-z]?$/.test(code)){toast('Mã họp phải dạng GB-YYYYMMDD, họp thứ hai trong ngày thêm chữ b');return}
+  if(!m.locked){toast('Khóa cuộc họp trước khi xuất: Sheet chỉ giữ biên bản đã chốt');return}
+  if(!/^https:\/\/\S+$/.test(link)){toast('Dán link biên bản đã ký trước khi xuất');return}
+  if(S.draft){toast('Lưu hoặc bỏ bản đang sửa trước khi xuất');return}
+  var r=sheetRows(m,code,link),tok,btn=$('s-go');btn.disabled=true;out.textContent='Đang xin quyền ghi Google Sheets...';
+  sheetToken().then(function(t){tok=t;out.textContent='Đang đọc Sheet...';
+    return sheetApi(tok,'/values:batchGet?ranges='+encodeURIComponent('hop!A:E')+'&ranges='+encodeURIComponent('viec!A:A'))})
+  .then(function(j){
+    var hv=(j.valueRanges&&j.valueRanges[0].values)||[],vv=(j.valueRanges&&j.valueRanges[1].values)||[];
+    var hid=hv.map(function(x){return x[0]||''}),vid=vv.map(function(x){return x[0]||''});
+    if(!hid.length||!vid.length)throw new Error('Sheet thiếu dòng tiêu đề ở tab hop hoặc viec');
+    var hi=hid.indexOf(code),old=hi>=0?(hv[hi][4]||''):'';
+    if(hi>=0&&old&&old!==link)throw new Error('Mã '+code+' đã dùng cho biên bản khác (link khác). Họp thứ hai trong ngày thì thêm chữ b vào mã.');
+    var data=[],hrow=hi>=0?hi+1:hid.length+1,nv=vid.length,add=0,upd=0;
+    data.push({range:'hop!A'+hrow+':E'+hrow,values:[r.hop]});
+    r.viec.forEach(function(v){var i=vid.indexOf(v[0]),row;if(i>=0){row=i+1;upd++}else{nv++;row=nv;add++}data.push({range:'viec!A'+row+':F'+row,values:[v]})});
+    out.textContent='Đang ghi Sheet...';
+    return sheetApi(tok,'/values:batchUpdate','POST',{valueInputOption:'RAW',data:data}).then(function(){
+      out.innerHTML='Đã xuất '+esc(code)+': '+(hi>=0?'cập nhật':'thêm')+' 1 dòng họp, '+add+' việc mới, '+upd+' việc cập nhật. <a href="'+SHEET_URL+'" target="_blank" rel="noopener">Mở Sheet</a>';
+      toast('Đã xuất sang Sheet')})})
+  .catch(function(e){var c=e&&e.code||'';var msg=c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'?'Đã đóng cửa sổ cấp quyền, chưa xuất gì.':c==='auth/user-mismatch'?'Hãy chọn đúng tài khoản Google đang đăng nhập app.':(e&&e.message)||String(e);out.textContent='Chưa xuất: '+msg})
+  .then(function(){btn.disabled=false})}
 
 /* ====== Xuất file ====== */
 function save(name,type,content){try{var b=new Blob([content],{type:type}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);toast('Đã tạo file '+name)}catch(e){toast('Không tạo được file')}}
