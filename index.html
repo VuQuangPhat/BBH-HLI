@@ -241,7 +241,10 @@ details.dept[open]>summary::after{content:"–"}
 .admin{background:var(--surface);border:1px solid var(--accent);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:14px}
 .admin h3{margin:0;font-family:var(--f-doc)}.admin h4{margin:0 0 6px;font-size:14px}
 .ad{display:flex;flex-direction:column;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}.ad:last-child{border:0}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.row label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}.row input,.row select{width:auto;flex:1 1 160px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.ad .fld{display:flex;flex-direction:column;gap:4px;flex:1 1 180px;min-width:0;font-size:13px;color:var(--muted)}
+.ad .fld.w3{flex:3 1 260px}
+.ad .fld input{height:auto}.row label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}.row input,.row select{width:auto;flex:1 1 160px}
 .hint{font-size:12.5px;color:var(--muted);margin:0}
 .blk-l{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-top:4px}
 .be{display:flex;flex-direction:column;gap:6px}
@@ -273,7 +276,7 @@ details.dept[open]>summary::after{content:"–"}
   <section class="edit" id="edit"></section>
   <section class="admin" id="admin" hidden></section>
   <main id="main"></main>
-  <p class="foot">Trạng thái việc (chưa thực hiện, đang thực hiện, hoàn thành) và ghi chú tiến độ được lưu chung cho mọi người trong danh sách; ghi chú không nằm trong nội dung biên bản. Nội dung biên bản được lưu trên máy chủ, giới hạn sửa theo thời hạn do Pháp chế đặt. <b>Phiên bản 44</b></p>
+  <p class="foot">Trạng thái việc (chưa thực hiện, đang thực hiện, hoàn thành) và ghi chú tiến độ được lưu chung cho mọi người trong danh sách; ghi chú không nằm trong nội dung biên bản. Nội dung biên bản được lưu trên máy chủ, giới hạn sửa theo thời hạn do Pháp chế đặt. <b>Phiên bản 45</b></p>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
@@ -1670,7 +1673,7 @@ function renderAdmin(){
   if(m)h+='<div class="ad"><h4>Thời hạn cho người khác chỉnh sửa</h4><div class="row"><label>Hạn chót<input type="datetime-local" id="a-until" value="'+toLocalInput(until)+'"></label>'+[3,24,48,72].map(function(x){return'<button class="btn" data-pre="'+x+'">+'+x+' giờ</button>'}).join('')+'<button class="btn" id="pre-pm">Hôm nay 17:00</button><button class="btn" id="pre-pm2">Ngày mai 17:00</button>'+'</div><div class="row"><button class="btn pri" id="a-open">Mở chỉnh sửa tới hạn này</button><button class="btn" id="a-lock">Khóa ngay</button><button class="btn" id="a-unlock">Gỡ khóa</button></div><p class="hint">Sau hạn chót, hệ thống tự từ chối mọi bản lưu của người khác. Chỉ tài khoản quản lý còn sửa được.</p></div>';
   h+='<div class="ad"><h4>Người dùng được phép</h4><div id="a-users" class="hint">Đang tải...</div><div class="row"><input id="u-email" type="email" placeholder="email Google, ví dụ ten@gmail.com"><input id="u-name" placeholder="Tên hiển thị"><select id="u-role"><option value="editor">Được sửa</option><option value="viewer">Chỉ xem</option></select><select id="u-dept">'+deptOpts('')+'</select><button class="btn pri" id="u-add">Thêm</button></div><p class="hint">Chỉ những email có trong danh sách này mới xem được nội dung. Nhập đúng email mà họ dùng để đăng nhập Google. Chọn phòng thì người đó chỉ thấy và sửa việc, nội dung BBH, báo cáo của phòng mình; để “Không giới hạn” cho TGĐ và người cần xem toàn bộ. Nhiều người cùng phòng thì chọn cùng một phòng.</p></div>';
   h+='<div class="ad"><h4>Nhập biên bản hoặc báo cáo mới (file JSON do Claude lập)</h4><div class="row"><input type="file" id="j-file" accept=".json,application/json"><button class="btn pri" id="j-go">Nhập</button></div><p class="hint" id="j-msg"></p></div>';
-  if(m)h+='<div class="ad"><h4>Xuất sang Sheet bộ não (biên bản đã ký)</h4><div class="row"><label>Mã họp<input id="s-code" value="'+esc(sheetCode(m))+'"></label><label>Link biên bản đã ký<input id="s-link" type="url" placeholder="https://drive.google.com/..."></label><button class="btn pri" id="s-go">Xuất sang Sheet</button></div><p class="hint">Chỉ xuất khi cuộc họp đã khóa và biên bản đã ký. Ghi 1 dòng vào tab hop và mỗi việc 1 dòng vào tab viec của Sheet “BBH giao ban HLI - dữ liệu”. Xuất lại thì cập nhật đúng dòng cũ, không xóa dòng nào. Lần đầu Google sẽ hỏi quyền ghi Google Sheets.</p><p class="hint" id="s-msg"></p></div>';
+  if(m)h+='<div class="ad"><h4>Xuất sang Sheet bộ não (biên bản đã ký)</h4><div class="row"><label class="fld">Mã họp<input id="s-code" value="'+esc(sheetCode(m))+'"></label><label class="fld w3">Link biên bản đã ký<input id="s-link" type="url" placeholder="https://drive.google.com/..."></label><button class="btn pri" id="s-go">Xuất sang Sheet</button></div><p class="hint">Chỉ xuất khi cuộc họp đã khóa và biên bản đã ký. Ghi 1 dòng vào tab hop và mỗi việc 1 dòng vào tab viec của Sheet “BBH giao ban HLI - dữ liệu”. Xuất lại thì cập nhật đúng dòng cũ, không xóa dòng nào. Lần đầu Google sẽ hỏi quyền ghi Google Sheets.</p><p class="hint" id="s-msg"></p></div>';
   if(m)h+='<div class="ad"><h4>Lịch sử và sao lưu</h4><div class="row"><button class="btn" id="h-load">Xem lịch sử sửa</button><button class="btn" id="h-export">Tải bản sao lưu JSON</button></div><div id="h-list"></div></div>';
   box.innerHTML=h;
   var set=function(ms){$('a-until').value=toLocalInput(new Date(now().getTime()+ms*3600000))};
